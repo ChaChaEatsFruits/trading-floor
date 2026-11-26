@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+.env
+.claude
+.superpowers
+*.db
+memory
+docs
+tests
+**/__pycache__
+frontend/node_modules
+frontend/dist

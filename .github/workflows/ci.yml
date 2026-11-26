@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   push:
@@ -40,3 +40,42 @@ jobs:
         run: npm test
       - name: Type-check and build
         run: npm run build
+
+  # CD: once tests pass, build the Docker image, start it and smoke-test it, and on main
+  # publish it to GitHub's container registry. Pull requests build and test but don't publish.
+  image:
+    needs: [test, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name (registry paths must be lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Build
+        run: docker build -t "$IMAGE:${{ github.sha }}" .
+      - name: Smoke test the running container
+        run: |
+          docker run -d --name floor -p 8000:8000 -e RUN_QUANT=false "$IMAGE:${{ github.sha }}"
+          for i in $(seq 1 45); do
+            curl -fs http://127.0.0.1:8000/api/traders > /dev/null && break
+            sleep 2
+          done
+          curl -fs http://127.0.0.1:8000/api/traders | grep -q '"Warren"'
+          curl -fs http://127.0.0.1:8000/ | grep -q 'id="root"'
+          order='{"symbol":"AAPL","side":"buy","quantity":1}'
+          first=$(curl -fs -X POST http://127.0.0.1:8000/api/orders -H 'Content-Type: application/json' -H 'Idempotency-Key: smoke-1' -d "$order")
+          again=$(curl -fs -X POST http://127.0.0.1:8000/api/orders -H 'Content-Type: application/json' -H 'Idempotency-Key: smoke-1' -d "$order")
+          [ "$first" = "$again" ] || { echo "replayed order differed"; exit 1; }
+          echo "Smoke test passed"
+      - name: Container logs
+        if: failure()
+        run: docker logs floor
+      - name: Publish to ghcr.io
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"

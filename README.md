@@ -97,11 +97,27 @@ Optional: `MASSIVE_API_KEY` for real prices, and `PUSHOVER_USER`/`PUSHOVER_TOKEN
 `RUN_EVERY_N_MINUTES` (default 60) sets the engine's cadence. The floor skips runs while the market is closed
 unless `RUN_EVEN_WHEN_MARKET_IS_CLOSED=true`. The engine loops until stopped, so watch your API usage.
 
-## Tests
+## Run with Docker
+
+Every push to `main` that passes CI publishes an image to GitHub's container registry. To run the
+whole floor (API, React app and the Quant bot) on port 8000, with data kept in a volume:
+
+```
+docker run -p 8000:8000 -v trading-floor-data:/data ghcr.io/chachaeatsfruits/trading-floor:latest
+```
+
+Then open http://localhost:8000. Add `-e RUN_ENGINE=true -e OPENAI_API_KEY=...` (plus `TAVILY_API_KEY`
+for research) to run the five LLM agents too; they're off by default because they spend API credits.
+Set `RUN_QUANT=false` to turn the Quant bot off.
+
+## Tests and CI/CD
 
 ```
 uv run pytest                               # backend tests, run against a temp database
 cd frontend && npm test                     # frontend: Vitest
 ```
 
-CI runs ruff, pytest, Vitest and a type-checked frontend build on every push.
+On every push and pull request, GitHub Actions runs ruff, pytest, Vitest and a type-checked frontend
+build. It then builds the Docker image, starts it, and smoke-tests it: the API answers, the React app is
+served, and a replayed order returns the same result. On `main`, the tested image is published to
+`ghcr.io` as `latest` and as the commit SHA.

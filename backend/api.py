@@ -10,13 +10,16 @@ Run it from the project root so it shares the engine's accounts.db:
 """
 
 import asyncio
+import os
 import json
 from contextlib import asynccontextmanager
+from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from backend import alerts, candles, market
@@ -310,3 +313,18 @@ def remove_alert(alert_id: int) -> Response:
     if not delete_alert(alert_id):
         raise HTTPException(status_code=404, detail=f"No alert {alert_id}")
     return Response(status_code=204)
+
+
+def mount_frontend(target: FastAPI, dist: Path) -> bool:
+    """Serve the built React app at / so the whole floor runs as one service (used by the Docker image).
+
+    Mounted after every /api route is registered, so the API always wins over static files.
+    In development the Vite server serves the frontend instead and dist/ may not exist.
+    """
+    if not (dist / "index.html").is_file():
+        return False
+    target.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+    return True
+
+
+mount_frontend(app, Path(os.getenv("FRONTEND_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist")))
