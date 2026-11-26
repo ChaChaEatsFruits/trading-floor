@@ -40,7 +40,7 @@ def test_buy_rejects_position_over_25_percent(monkeypatch):
     account = make_account({}, [], balance=10_000.0)
     with pytest.raises(ValueError, match="at most 25 more"):
         account.buy_shares("AAPL", 26, "too big")
-    account.buy_shares("AAPL", 24, "fits")  # 24 * 100.2 spread price < $2,500 cap
+    account.buy_shares("AAPL", 24, "fits")  # cap checks the market price: 24 * $100 < $2,500
     assert account.holdings == {"AAPL": 24}
 
 

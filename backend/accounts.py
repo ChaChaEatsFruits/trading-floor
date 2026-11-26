@@ -1,8 +1,11 @@
 from pydantic import BaseModel
 import json
 from dotenv import load_dotenv
+import math
 from datetime import datetime
+from typing import Literal
 from .market import get_share_price
+from .market_simulator import ticker_profile
 from .database import write_account, read_account, write_log
 
 load_dotenv(override=True)
@@ -10,6 +13,20 @@ load_dotenv(override=True)
 INITIAL_BALANCE = 10_000.0
 SPREAD = 0.002
 MAX_POSITION_FRACTION = 0.25
+IMPACT_K = 0.1  # square-root market impact coefficient
+MAX_IMPACT = 0.05
+
+
+def fill_price(price: float, quantity: int, side: Literal["buy", "sell"], symbol: str) -> float:
+    """Price actually paid or received: spread plus square-root slippage for the order's size.
+
+    Impact grows with sqrt(order notional / daily dollar volume), the standard rule of thumb,
+    so a big order in a thin stock fills noticeably worse than a small one in an ETF.
+    """
+    volume = ticker_profile(symbol)["daily_dollar_volume"]
+    impact = min(MAX_IMPACT, IMPACT_K * math.sqrt(price * quantity / volume))
+    sign = 1 if side == "buy" else -1
+    return price * (1 + sign * (SPREAD + impact))
 
 
 class Transaction(BaseModel):
@@ -80,7 +97,7 @@ class Account(BaseModel):
     def buy_shares(self, symbol: str, quantity: int, rationale: str) -> str:
         """ Buy shares of a stock if sufficient funds are available. """
         price = get_share_price(symbol)
-        buy_price = price * (1 + SPREAD)
+        buy_price = fill_price(price, quantity, "buy", symbol)
         total_cost = buy_price * quantity
         
         if total_cost > self.balance:
@@ -117,7 +134,7 @@ class Account(BaseModel):
             raise ValueError(f"Cannot sell {quantity} shares of {symbol}. Not enough shares held.")
         
         price = get_share_price(symbol)
-        sell_price = price * (1 - SPREAD)
+        sell_price = fill_price(price, quantity, "sell", symbol)
         total_proceeds = sell_price * quantity
         
         # Update holdings

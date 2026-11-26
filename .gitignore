@@ -8,3 +8,4 @@ memory/*
 node_modules/
 dist/
 .playwright-mcp/
+.superpowers/
