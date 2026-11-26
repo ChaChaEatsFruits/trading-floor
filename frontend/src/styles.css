@@ -466,3 +466,98 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---- Your panel: order ticket ---- */
+
+.panel[data-kind="human"] {
+  grid-template-rows: auto auto minmax(120px, 2fr) auto minmax(160px, 1fr);
+  border-color: var(--blue);
+}
+
+.order-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-row {
+  display: grid;
+  grid-template-columns: 1fr auto 80px auto;
+  gap: 6px;
+}
+
+.order-form input,
+.order-form button {
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg);
+  background: var(--bg-sunk);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-width: 0;
+}
+
+.order-form button {
+  cursor: pointer;
+}
+
+.order-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.order-side {
+  display: flex;
+}
+
+.order-side button {
+  border-radius: 0;
+}
+
+.order-side button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.order-side button:last-child {
+  border-radius: 0 6px 6px 0;
+  margin-left: -1px;
+}
+
+.order-side button[aria-pressed="true"][data-side="buy"],
+.order-submit[data-side="buy"]:not(:disabled) {
+  background: var(--trend-up);
+  border-color: var(--trend-up);
+  color: #0b0d10;
+}
+
+.order-side button[aria-pressed="true"][data-side="sell"],
+.order-submit[data-side="sell"]:not(:disabled) {
+  background: var(--trend-down);
+  border-color: var(--trend-down);
+  color: #0b0d10;
+}
+
+.order-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--fg-muted);
+  min-height: 22px;
+}
+
+.order-message[data-kind="ok"] {
+  color: var(--trend-up);
+}
+
+.order-message[data-kind="error"] {
+  color: var(--trend-down);
+}
+
+.order-form .order-reset {
+  margin-left: auto;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}

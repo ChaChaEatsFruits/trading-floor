@@ -5,6 +5,7 @@ export interface TraderInfo {
   name: string;
   lastname: string;
   model_name: string;
+  kind: "human" | "agent" | "algo";
 }
 
 export interface Holding {
@@ -30,7 +31,7 @@ export interface TimePoint {
 }
 
 // Mirrors the full backend payload; the dashboard renders a subset of these fields.
-export interface TraderDetail extends TraderInfo {
+export interface TraderDetail extends Omit<TraderInfo, "kind"> {
   balance: number;
   strategy: string;
   portfolio_value: number;
@@ -53,7 +54,41 @@ export interface MarketInfo {
 }
 
 // One message on /api/stream: every trader's detail and recent logs, keyed by name.
-export type Snapshot = Record<string, { detail: TraderDetail; logs: LogRow[] }>;
+export interface Snapshot {
+  traders: Record<string, { detail: TraderDetail; logs: LogRow[] }>;
+}
+
+export type Side = "buy" | "sell";
+
+export interface Quote {
+  symbol: string;
+  price: number;
+  estimated_fill: number;
+  estimated_total: number;
+  source: "massive" | "simulator";
+}
+
+export interface OrderResult {
+  order_id: string;
+  symbol: string;
+  side: Side;
+  quantity: number;
+  fill_price: number;
+  notional: number;
+  balance: number;
+}
+
+// The API answers errors as {"detail": "..."} (or a list of validation errors for 422).
+async function errorMessage(r: Response): Promise<string> {
+  try {
+    const body = await r.json();
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) return body.detail.map((d: { msg: string }) => d.msg).join("; ");
+  } catch {
+    // not JSON; fall through
+  }
+  return `Request failed (${r.status})`;
+}
 
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(path);
@@ -67,4 +102,33 @@ export function getTraders(): Promise<TraderInfo[]> {
 
 export function getMarket(): Promise<MarketInfo> {
   return get("/api/market");
+}
+
+export function getQuote(symbol: string, side: Side, quantity: number): Promise<Quote> {
+  const params = new URLSearchParams({ side, quantity: String(quantity) });
+  return get(`/api/quote/${encodeURIComponent(symbol)}?${params}`);
+}
+
+// One Idempotency-Key per order attempt; a network retry resends the same key, so the
+// server trades at most once even if the first response was lost.
+export async function placeOrder(order: { symbol: string; side: Side; quantity: number }, key: string): Promise<OrderResult> {
+  const send = () =>
+    fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify(order),
+    });
+  let r: Response;
+  try {
+    r = await send();
+  } catch {
+    r = await send(); // one retry on a network error, same key
+  }
+  if (!r.ok) throw new Error(await errorMessage(r));
+  return r.json() as Promise<OrderResult>;
+}
+
+export async function resetYou(): Promise<void> {
+  const r = await fetch("/api/you/reset", { method: "POST" });
+  if (!r.ok) throw new Error(await errorMessage(r));
 }

@@ -5,6 +5,7 @@ so the whole trading floor still runs out of the box.
 """
 
 import os
+import time
 from dotenv import load_dotenv
 from massive import RESTClient
 from .market_simulator import simulated_price
@@ -33,12 +34,22 @@ price_methods = [_last_trade, _snapshot, _previous_close]
 plan_tier = 0
 
 
+MASSIVE_RETRY_AFTER_S = 300
+# symbol -> when Massive last failed for it. A failed lookup tries every plan tier and takes
+# seconds, so skip Massive for that symbol for a while instead of paying it on every price.
+_massive_failed_at: dict[str, float] = {}
+
+
 def get_share_price(symbol: str) -> float:
     """Return the current price for a symbol, from Massive or the simulator."""
-    if massive_api_key:
+    failed_at = _massive_failed_at.get(symbol)
+    if massive_api_key and (failed_at is None or time.monotonic() - failed_at > MASSIVE_RETRY_AFTER_S):
         try:
-            return get_share_price_massive(symbol)
+            price = get_share_price_massive(symbol)
+            _massive_failed_at.pop(symbol, None)
+            return price
         except Exception as e:
+            _massive_failed_at[symbol] = time.monotonic()
             print(f"Massive API unavailable ({e}); using a simulated price")
     return simulated_price(symbol)
 

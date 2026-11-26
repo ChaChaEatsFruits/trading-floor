@@ -22,6 +22,15 @@ def init_db() -> None:
                 message TEXT
             )
         ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS idempotency_keys (
+                key TEXT PRIMARY KEY,
+                request_hash TEXT,
+                status_code INTEGER,
+                response_json TEXT,
+                created_at TEXT DEFAULT (datetime('now'))
+            )
+        ''')
         conn.commit()
 
 
@@ -84,3 +93,18 @@ def read_log(name: str, last_n=10):
         ''', (name.lower(), last_n))
         
         return reversed(cursor.fetchall())
+
+def read_idempotency(key: str) -> tuple[str, int, str] | None:
+    """(request_hash, status_code, response_json) stored for an Idempotency-Key, if any."""
+    with sqlite3.connect(DB) as conn:
+        return conn.execute(
+            "SELECT request_hash, status_code, response_json FROM idempotency_keys WHERE key = ?", (key,)
+        ).fetchone()
+
+
+def write_idempotency(key: str, request_hash: str, status_code: int, response_json: str) -> None:
+    with sqlite3.connect(DB) as conn:
+        conn.execute(
+            "INSERT INTO idempotency_keys (key, request_hash, status_code, response_json) VALUES (?, ?, ?, ?)",
+            (key, request_hash, status_code, response_json),
+        )

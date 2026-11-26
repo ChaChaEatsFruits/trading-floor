@@ -27,10 +27,10 @@ export function TraderPanel({ info, detail, logs, leader, onSelectSymbol, childr
   }
 
   const trend = detail ? (detail.pnl >= 0 ? "up" : "down") : "flat";
-  const strategy = detail?.strategy.trim() ?? "";
+  const strategy = info.kind === "human" ? "Your account: trade against the agents" : (detail?.strategy.trim() ?? "");
 
   return (
-    <section className="panel" data-leader={leader ? "true" : undefined}>
+    <section className="panel" data-kind={info.kind} data-leader={leader ? "true" : undefined}>
       <header className="panel-head">
         <span className="panel-name">{info.name}</span>
         <span className="panel-sub">

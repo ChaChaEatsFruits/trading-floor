@@ -1,7 +1,8 @@
 """HTTP API over the trading floor, for a separate frontend to consume.
 
-This serves accounts.db as JSON so the Vite frontend in frontend/ can render it. Everything here is
-read-only; the trading floor writes the database out of band.
+This serves accounts.db as JSON so the React frontend in frontend/ can render it. The agents' accounts
+are read-only here (the trading floor engine writes them out of band); the API only ever writes the
+"you" and "quant" accounts, through POST /api/orders.
 
 Run it from the project root so it shares the engine's accounts.db:
 
@@ -11,11 +12,15 @@ Run it from the project root so it shares the engine's accounts.db:
 import asyncio
 import json
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from typing import Literal
+
+from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import ValidationError
 
 from backend import market
-from backend.accounts import Account
+from backend.accounts import Account, fill_price
+from backend.orders import OrderIn, place_order
 from backend.database import read_log
 from backend.trading_floor import names, lastnames, short_model_names
 
@@ -30,8 +35,9 @@ LOG_COLORS = {
 }
 DEFAULT_LOG_COLOR = "#87CEEB"
 
-roster = [
-    {"name": name, "lastname": lastname, "model_name": model_name}
+HUMAN = {"name": "You", "lastname": "Human", "model_name": "You", "kind": "human"}
+roster = [HUMAN] + [
+    {"name": name, "lastname": lastname, "model_name": model_name, "kind": "agent"}
     for name, lastname, model_name in zip(names, lastnames, short_model_names)
 ]
 roster_by_name = {trader["name"].lower(): trader for trader in roster}
@@ -85,6 +91,44 @@ def get_market() -> dict:
     return {"source": source, "is_market_open": market.is_market_open()}
 
 
+@app.post("/api/orders")
+def post_order(order: OrderIn, idempotency_key: str | None = Header(default=None)) -> JSONResponse:
+    """Place a market order for you (or the Quant bot); fills instantly at price plus slippage."""
+    if not idempotency_key:
+        raise HTTPException(status_code=400, detail="Idempotency-Key header is required")
+    status, body = place_order(order, idempotency_key)
+    return JSONResponse(body, status_code=status)
+
+
+@app.get("/api/quote/{symbol}")
+def get_quote(
+    symbol: str,
+    side: Literal["buy", "sell"] = "buy",
+    quantity: int = Query(default=1, ge=1, le=10_000),
+) -> dict:
+    """Current price and the estimated fill for this order size, so the form can show the cost."""
+    try:
+        symbol = OrderIn(symbol=symbol, side=side, quantity=quantity).symbol  # same normalising and validation
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors()[0]["msg"])
+    price = market.get_share_price(symbol)
+    fill = fill_price(price, quantity, side, symbol)
+    return {
+        "symbol": symbol,
+        "price": price,
+        "estimated_fill": fill,
+        "estimated_total": fill * quantity,
+        "source": "massive" if market.massive_api_key else "simulator",
+    }
+
+
+@app.post("/api/you/reset")
+def reset_you() -> dict:
+    """Start your account over at $10,000."""
+    Account.get("you").reset()
+    return {"ok": True}
+
+
 @app.get("/api/traders/{name}")
 def get_trader(name: str) -> dict:
     """A trader's full state: value, profit, holdings, transactions and history."""
@@ -130,7 +174,7 @@ STREAM_INTERVAL_S = 2.0
 
 def snapshot() -> dict:
     """Every trader's detail and recent logs in one payload, for the live stream."""
-    return {t["name"]: {"detail": trader_detail(t), "logs": trader_logs(t["name"])} for t in roster}
+    return {"traders": {t["name"]: {"detail": trader_detail(t), "logs": trader_logs(t["name"])} for t in roster}}
 
 
 async def snapshot_events(interval: float = STREAM_INTERVAL_S):

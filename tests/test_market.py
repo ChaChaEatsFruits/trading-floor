@@ -58,3 +58,21 @@ def test_snapshot_speed():
     for i in range(50):
         sim.simulated_price(f"T{i % 10}", START + timedelta(minutes=i))
     assert time.perf_counter() - began < 0.1
+
+
+def test_failed_massive_lookup_is_not_retried_for_a_while(monkeypatch):
+    from backend import market
+
+    calls = []
+
+    def failing(symbol):
+        calls.append(symbol)
+        raise RuntimeError("no price")
+
+    monkeypatch.setattr(market, "massive_api_key", "set")
+    monkeypatch.setattr(market, "get_share_price_massive", failing)
+    market._massive_failed_at.clear()
+    first = market.get_share_price("ZZZZ")
+    second = market.get_share_price("ZZZZ")
+    assert calls == ["ZZZZ"]  # second call goes straight to the simulator
+    assert first > 0 and second > 0
