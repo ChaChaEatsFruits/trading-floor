@@ -52,6 +52,9 @@ export interface MarketInfo {
   is_market_open: boolean;
 }
 
+// One message on /api/stream: every trader's detail and recent logs, keyed by name.
+export type Snapshot = Record<string, { detail: TraderDetail; logs: LogRow[] }>;
+
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(path);
   if (!r.ok) throw new Error(`${path} failed: ${r.status}`);
@@ -60,14 +63,6 @@ async function get<T>(path: string): Promise<T> {
 
 export function getTraders(): Promise<TraderInfo[]> {
   return get("/api/traders");
-}
-
-export function getTrader(name: string): Promise<TraderDetail> {
-  return get(`/api/traders/${encodeURIComponent(name)}`);
-}
-
-export function getTraderLogs(name: string, lastN = 13): Promise<LogRow[]> {
-  return get(`/api/traders/${encodeURIComponent(name)}/logs?last_n=${lastN}`);
 }
 
 export function getMarket(): Promise<MarketInfo> {

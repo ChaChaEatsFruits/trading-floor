@@ -1,5 +1,5 @@
 // Per-trader client state. The chart is seeded once from the stored time series,
-// then grows a point on every poll so the line keeps moving while you watch.
+// then grows a point on every live update so the line keeps moving while you watch.
 
 import type { Holding, TraderDetail, TraderInfo } from "./api";
 

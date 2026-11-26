@@ -8,7 +8,11 @@ Run it from the project root so it shares the engine's accounts.db:
     uv run uvicorn backend.api:app --port 8000
 """
 
+import asyncio
+import json
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 
 from backend import market
 from backend.accounts import Account
@@ -84,7 +88,11 @@ def get_market() -> dict:
 @app.get("/api/traders/{name}")
 def get_trader(name: str) -> dict:
     """A trader's full state: value, profit, holdings, transactions and history."""
-    trader = require_trader(name)
+    return trader_detail(require_trader(name))
+
+
+def trader_detail(trader: dict) -> dict:
+    name = trader["name"]
     account = Account.get(name)
     holdings = holdings_detail(account)
     portfolio_value = account.balance + sum(h["market_value"] for h in holdings)
@@ -106,8 +114,43 @@ def get_trader(name: str) -> dict:
 def get_trader_logs(name: str, last_n: int = 13) -> list[dict]:
     """Recent trace and account log lines, oldest first, with their panel colour."""
     require_trader(name)
+    return trader_logs(name, last_n)
+
+
+def trader_logs(name: str, last_n: int = 13) -> list[dict]:
     rows = list(read_log(name, last_n))
     return [
         {"datetime": ts, "type": kind, "message": message, "color": LOG_COLORS.get(kind, DEFAULT_LOG_COLOR)}
         for ts, kind, message in rows
     ]
+
+
+STREAM_INTERVAL_S = 2.0
+
+
+def snapshot() -> dict:
+    """Every trader's detail and recent logs in one payload, for the live stream."""
+    return {t["name"]: {"detail": trader_detail(t), "logs": trader_logs(t["name"])} for t in roster}
+
+
+async def snapshot_events(interval: float = STREAM_INTERVAL_S):
+    """Server-Sent Events: send a snapshot only when it differs from the last one sent."""
+    # shortcut: each connection builds its own snapshots; share one loop if many viewers ever connect
+    last = None
+    while True:
+        # snapshot() reads SQLite and may fetch live prices, so keep it off the event loop
+        payload = json.dumps(await asyncio.to_thread(snapshot))
+        if payload != last:
+            last = payload
+            yield f"data: {payload}\n\n"
+        else:
+            yield ": keep-alive\n\n"  # an SSE comment, so proxies don't drop an idle connection
+        await asyncio.sleep(interval)
+
+
+@app.get("/api/stream")
+def stream() -> StreamingResponse:
+    """One live connection that replaces per-trader polling from the dashboard."""
+    return StreamingResponse(
+        snapshot_events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+    )

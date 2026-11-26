@@ -1,13 +1,11 @@
-// App entry point: build a panel per trader, then poll the backend for portfolio
-// data and activity logs. The trading floor runs on its own; this only reads.
+// App entry point: build a panel per trader, then listen on one Server-Sent Events
+// stream that pushes every trader's data and logs when they change. The trading
+// floor runs on its own; this only reads.
 
-import { getMarket, getTrader, getTraderLogs, getTraders } from "./api";
+import { getMarket, getTraders, type Snapshot } from "./api";
 import { TraderPanel } from "./panel";
 import { TraderState } from "./state";
 import { initTheme } from "./theme";
-
-const DATA_POLL_MS = 6000;
-const LOG_POLL_MS = 2000;
 
 initTheme(document.getElementById("btn-theme") as HTMLButtonElement);
 
@@ -42,17 +40,15 @@ async function buildPanels(): Promise<void> {
   }
 }
 
-async function pollData(): Promise<void> {
-  await Promise.all(
-    [...states].map(async ([name, state]) => {
-      try {
-        state.recordDetail(await getTrader(name));
-        panels.get(name)!.update();
-      } catch (err) {
-        console.error(`data fetch failed for ${name}`, err);
-      }
-    }),
-  );
+function applySnapshot(snapshot: Snapshot): void {
+  for (const [name, { detail, logs }] of Object.entries(snapshot)) {
+    const state = states.get(name);
+    const panel = panels.get(name);
+    if (!state || !panel) continue; // a trader the page didn't build a panel for
+    state.recordDetail(detail);
+    panel.update();
+    panel.renderLogs(logs);
+  }
   markLeader();
   renderReturns();
 }
@@ -83,18 +79,6 @@ function renderReturns(): void {
   }
 }
 
-async function pollLogs(): Promise<void> {
-  await Promise.all(
-    [...panels].map(async ([name, panel]) => {
-      try {
-        panel.renderLogs(await getTraderLogs(name));
-      } catch (err) {
-        console.error(`log fetch failed for ${name}`, err);
-      }
-    }),
-  );
-}
-
 function markLeader(): void {
   const values = [...states.values()].map((s) => s.detail?.portfolio_value).filter((v): v is number => v !== undefined);
   const best = Math.max(...values);
@@ -108,10 +92,10 @@ function markLeader(): void {
 async function main(): Promise<void> {
   await loadMarket();
   await buildPanels();
-  await pollData();
-  await pollLogs();
-  setInterval(pollData, DATA_POLL_MS);
-  setInterval(pollLogs, LOG_POLL_MS);
+  const stream = new EventSource("/api/stream");
+  stream.onmessage = (event) => applySnapshot(JSON.parse(event.data) as Snapshot);
+  // EventSource reconnects by itself; just record that the connection dropped.
+  stream.onerror = () => console.warn("live stream disconnected, retrying");
 }
 
 main().catch((err) => console.error("startup failed", err));

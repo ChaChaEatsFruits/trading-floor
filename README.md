@@ -19,7 +19,7 @@ research to a researcher sub-agent that has Fetch, Tavily web search and a per-t
 - `backend/market*.py` - Massive market data when a key is set, otherwise simulated prices
 - `backend/mcp_servers.py` - the MCP servers for the traders and the researcher
 - `backend/tracers.py` - `LogTracer`, which writes every SDK trace span to the database for the live log
-- `backend/api.py` - read-only FastAPI endpoints: traders, portfolio value, holdings, transactions, logs, market source
+- `backend/api.py` - read-only FastAPI endpoints (traders, portfolio value, holdings, transactions, logs, market source) plus `/api/stream`, a Server-Sent Events feed that pushes every trader's data and logs only when they change, so the dashboard holds one connection instead of polling
 - `frontend/` - Vite + TypeScript app (uPlot): per-trader portfolio chart, holdings heatmap, activity log,
   transactions, dark/light theme, and a simulated/live market badge. In dev, Vite proxies `/api` to port 8000.
 

@@ -42,3 +42,23 @@ def test_buy_rejects_position_over_25_percent(monkeypatch):
         account.buy_shares("AAPL", 26, "too big")
     account.buy_shares("AAPL", 24, "fits")  # 24 * 100.2 spread price < $2,500 cap
     assert account.holdings == {"AAPL": 24}
+
+
+def test_unknown_trader_is_404():
+    from fastapi.testclient import TestClient
+
+    response = TestClient(api.app).get("/api/traders/nobody")
+    assert response.status_code == 404
+
+
+def test_stream_sends_only_changes(monkeypatch):
+    import asyncio
+
+    snapshots = iter([{"a": 1}, {"a": 1}, {"a": 2}])
+    monkeypatch.setattr(api, "snapshot", lambda: next(snapshots))
+
+    async def first_three():
+        events = api.snapshot_events(interval=0)
+        return [await anext(events) for _ in range(3)]
+
+    assert asyncio.run(first_three()) == ['data: {"a": 1}\n\n', ": keep-alive\n\n", 'data: {"a": 2}\n\n']
