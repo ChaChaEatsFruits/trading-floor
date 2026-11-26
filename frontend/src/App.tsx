@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { getTraders, type TraderInfo } from "./api";
+import type { FiredAlert } from "./api";
+import { Alerts } from "./components/Alerts";
 import { AnalyticsTable } from "./components/AnalyticsTable";
 import { CandlePanel } from "./components/CandlePanel";
 import { OrderForm } from "./components/OrderForm";
@@ -7,6 +9,8 @@ import { Sidebar } from "./components/Sidebar";
 import { TraderPanel } from "./components/TraderPanel";
 import { useLiveSnapshot } from "./hooks/useLiveSnapshot";
 import { computeReturns } from "./lib/returns";
+
+const NO_ALERTS: FiredAlert[] = [];
 
 export function App() {
   const [traders, setTraders] = useState<TraderInfo[]>([]);
@@ -36,6 +40,7 @@ export function App() {
             Leaderboard
           </button>
         </div>
+        <Alerts traders={traders} fired={snapshot?.alerts ?? NO_ALERTS} />
       </Sidebar>
       {/* The floor stays mounted while hidden, so charts keep the history they've drawn. */}
       <main className="panels leaderboard" hidden={view !== "leaderboard"}>

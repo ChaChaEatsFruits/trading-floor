@@ -64,10 +64,51 @@ export interface Stats {
   worst_trade: number | null;
 }
 
-// One message on /api/stream: every trader's detail, recent logs and stats, keyed by name.
+export type AlertKind = "drawdown" | "trade" | "price_above" | "price_below";
+
+export interface Alert {
+  id: number;
+  kind: AlertKind;
+  trader: string | null;
+  symbol: string | null;
+  threshold: number | null;
+  created_at: string;
+  fired_at: string | null;
+  message: string | null;
+}
+
+export interface FiredAlert {
+  id: number;
+  kind: AlertKind;
+  message: string;
+  fired_at: string;
+}
+
+// One message on /api/stream: every trader's detail, recent logs and stats, keyed by name,
+// plus alerts fired in the last few minutes.
 export interface Snapshot {
   traders: Record<string, { detail: TraderDetail; logs: LogRow[] }>;
   analytics: Record<string, Stats>;
+  alerts: FiredAlert[];
+}
+
+export function getAlerts(): Promise<Alert[]> {
+  return get("/api/alerts");
+}
+
+export async function createAlert(alert: { kind: AlertKind; trader?: string; symbol?: string; threshold?: number }): Promise<Alert> {
+  const r = await fetch("/api/alerts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(alert),
+  });
+  if (!r.ok) throw new Error(await errorMessage(r));
+  return r.json() as Promise<Alert>;
+}
+
+export async function deleteAlert(id: number): Promise<void> {
+  const r = await fetch(`/api/alerts/${id}`, { method: "DELETE" });
+  if (!r.ok && r.status !== 404) throw new Error(await errorMessage(r));
 }
 
 export type Side = "buy" | "sell";

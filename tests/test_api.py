@@ -51,14 +51,17 @@ def test_unknown_trader_is_404():
     assert response.status_code == 404
 
 
-def test_stream_sends_only_changes(monkeypatch):
+def test_stream_sends_only_changes():
     import asyncio
 
-    snapshots = iter([{"a": 1}, {"a": 1}, {"a": 2}])
-    monkeypatch.setattr(api, "snapshot", lambda: next(snapshots))
+    class Source:
+        latest = '{"a": 1}'
 
     async def first_three():
-        events = api.snapshot_events(interval=0)
-        return [await anext(events) for _ in range(3)]
+        events = api.snapshot_events(Source, poll=0, keepalive_every=1)
+        seen = [await anext(events), await anext(events)]  # a change, then nothing new
+        Source.latest = '{"a": 2}'
+        seen.append(await anext(events))
+        return seen
 
     assert asyncio.run(first_three()) == ['data: {"a": 1}\n\n', ": keep-alive\n\n", 'data: {"a": 2}\n\n']

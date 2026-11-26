@@ -679,3 +679,95 @@ body {
 .analytics-table tr[data-kind="human"] td:first-child {
   color: var(--blue);
 }
+
+/* ---- Alerts (sidebar) and toasts ---- */
+
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  min-height: 0;
+}
+
+.alert-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alert-form select,
+.alert-form input,
+.alert-form button {
+  font: inherit;
+  font-size: 11px;
+  color: var(--fg);
+  background: var(--bg-sunk);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  min-width: 0;
+}
+
+.alert-form button {
+  cursor: pointer;
+}
+
+.alert-error {
+  font-size: 11px;
+  color: var(--trend-down);
+}
+
+.alert-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: 11px;
+}
+
+.alert-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 0;
+  color: var(--fg-muted);
+}
+
+.alert-list li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert-list li[data-fired] {
+  color: var(--yellow);
+}
+
+.alert-list button {
+  background: none;
+  border: none;
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+
+.toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 10;
+}
+
+.toast {
+  background: var(--bg-raised);
+  border: 1px solid var(--yellow);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--fg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}

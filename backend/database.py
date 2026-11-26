@@ -31,6 +31,18 @@ def init_db() -> None:
                 created_at TEXT DEFAULT (datetime('now'))
             )
         ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT,
+                trader TEXT,
+                symbol TEXT,
+                threshold REAL,
+                created_at TEXT,
+                fired_at TEXT,
+                message TEXT
+            )
+        ''')
         conn.commit()
 
 
@@ -107,4 +119,36 @@ def write_idempotency(key: str, request_hash: str, status_code: int, response_js
         conn.execute(
             "INSERT INTO idempotency_keys (key, request_hash, status_code, response_json) VALUES (?, ?, ?, ?)",
             (key, request_hash, status_code, response_json),
+        )
+
+
+ALERT_COLUMNS = ("id", "kind", "trader", "symbol", "threshold", "created_at", "fired_at", "message")
+
+
+def create_alert(kind: str, trader: str | None, symbol: str | None, threshold: float | None, created_at: str) -> dict:
+    with sqlite3.connect(DB) as conn:
+        cursor = conn.execute(
+            "INSERT INTO alerts (kind, trader, symbol, threshold, created_at) VALUES (?, ?, ?, ?, ?)",
+            (kind, trader, symbol, threshold, created_at),
+        )
+        alert_id = cursor.lastrowid
+    return dict(zip(ALERT_COLUMNS, (alert_id, kind, trader, symbol, threshold, created_at, None, None)))
+
+
+def list_alerts() -> list[dict]:
+    with sqlite3.connect(DB) as conn:
+        rows = conn.execute(f"SELECT {', '.join(ALERT_COLUMNS)} FROM alerts ORDER BY id").fetchall()
+    return [dict(zip(ALERT_COLUMNS, row)) for row in rows]
+
+
+def delete_alert(alert_id: int) -> bool:
+    with sqlite3.connect(DB) as conn:
+        return conn.execute("DELETE FROM alerts WHERE id = ?", (alert_id,)).rowcount > 0
+
+
+def mark_alert_fired(alert_id: int, fired_at: str, message: str) -> None:
+    with sqlite3.connect(DB) as conn:
+        conn.execute(
+            "UPDATE alerts SET fired_at = ?, message = ? WHERE id = ? AND fired_at IS NULL",
+            (fired_at, message, alert_id),
         )
