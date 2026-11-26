@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { validateOrder } from "./order";
+import { SubmitGuard, validateOrder } from "./order";
+
+describe("SubmitGuard", () => {
+  it("lets only one submit through until the first one finishes", () => {
+    const guard = new SubmitGuard();
+    expect(guard.begin()).toBe(true);
+    expect(guard.begin()).toBe(false); // a second click in the same tick
+    guard.end();
+    expect(guard.begin()).toBe(true);
+  });
+});
 
 describe("validateOrder", () => {
   it("accepts a normal order, ignoring case and spaces", () => {

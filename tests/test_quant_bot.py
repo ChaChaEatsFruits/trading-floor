@@ -61,3 +61,11 @@ def test_bot_survives_api_down():
 def test_quant_is_on_the_roster():
     kinds = {t["name"]: t["kind"] for t in TestClient(api.app).get("/api/traders").json()}
     assert kinds["Quant"] == "algo"
+
+
+def test_one_bad_pass_does_not_kill_the_bot(monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(quant_bot, "run_once", broken)
+    assert quant_bot.run_pass(None, ["AAPL"]) == []

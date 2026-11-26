@@ -81,12 +81,22 @@ def run_once(client: httpx.Client, watchlist: list[str], sleep: Callable[[float]
     return placed
 
 
+def run_pass(client: httpx.Client, watchlist: list[str]) -> list[dict]:
+    """run_once, but an unexpected error (a locked database, an odd response) skips one pass
+    instead of killing the bot."""
+    try:
+        return run_once(client, watchlist)
+    except Exception as e:
+        print(f"Quant: pass failed ({e}); trying again next time")
+        return []
+
+
 def main() -> None:
     base_url = os.getenv("TRADING_FLOOR_API", "http://127.0.0.1:8000")
     print(f"Quant trading via {base_url} every {EVERY_SECONDS}s on {', '.join(WATCHLIST)}")
     with httpx.Client(base_url=base_url, timeout=30) as client:
         while True:
-            for order in run_once(client, WATCHLIST):
+            for order in run_pass(client, WATCHLIST):
                 print(f"Quant: {order['side']} {order['quantity']} {order['symbol']} @ {order['fill_price']:.2f}")
             time.sleep(EVERY_SECONDS)
 

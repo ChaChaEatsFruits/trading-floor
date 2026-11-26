@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getQuote, placeOrder, resetYou, type Quote, type Side } from "../api";
-import { normaliseSymbol, validateOrder } from "../lib/order";
+import { normaliseSymbol, SubmitGuard, validateOrder } from "../lib/order";
 
 const QUOTE_DEBOUNCE_MS = 300;
 
-// Your order ticket: symbol, side, quantity, a live cost estimate (including slippage)
-// and a submit that is safe to double-click thanks to the idempotency key.
+// Your order ticket: symbol, side, quantity and a live cost estimate (including slippage).
+// A double-click is blocked by the in-flight guard; a network retry of one order reuses its
+// idempotency key (see placeOrder), so the server trades it at most once.
 export function OrderForm({ symbol, onSymbolChange }: { symbol: string; onSymbolChange: (s: string) => void }) {
+  const guard = useRef(new SubmitGuard());
   const [side, setSide] = useState<Side>("buy");
   const [quantity, setQuantity] = useState(10);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -26,7 +28,7 @@ export function OrderForm({ symbol, onSymbolChange }: { symbol: string; onSymbol
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (problem || sending) return;
+    if (problem || !guard.current.begin()) return;
     setSending(true);
     setMessage(null);
     try {
@@ -38,6 +40,7 @@ export function OrderForm({ symbol, onSymbolChange }: { symbol: string; onSymbol
     } catch (err) {
       setMessage({ kind: "error", text: (err as Error).message });
     } finally {
+      guard.current.end();
       setSending(false);
     }
   }

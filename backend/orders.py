@@ -60,6 +60,7 @@ def place_order(order: OrderIn, key: str) -> tuple[int, dict]:
 
 def _execute(order: OrderIn) -> tuple[int, dict]:
     account = Account.get(order.account)
+    trades_before = len(account.transactions)
     rationale = order.rationale or "Manual order"
     try:
         if order.side == "buy":
@@ -68,6 +69,13 @@ def _execute(order: OrderIn) -> tuple[int, dict]:
             account.sell_shares(order.symbol, order.quantity, rationale)
     except ValueError as e:  # business rules: funds, holdings, position limit
         return 422, {"detail": str(e)}
+    except Exception:
+        # buy/sell save the trade first and then write logs and a value snapshot. If one of those
+        # later writes failed, the trade is real: report it (so the key is stored and a retry
+        # replays it) instead of a 500 that a client would retry into a second trade.
+        account = Account.get(order.account)
+        if len(account.transactions) <= trades_before:
+            raise  # nothing was saved; a 500 is honest and a retry is safe
     fill = account.transactions[-1].price
     return 201, {
         "order_id": uuid.uuid4().hex,

@@ -111,3 +111,20 @@ def test_reset_you(client):
 def test_quote_bad_symbol_422():
     client = TestClient(api.app, raise_server_exceptions=False)
     assert client.get("/api/quote/not a symbol!").status_code == 422
+
+
+def test_trade_saved_before_a_later_write_fails_is_recorded_once(client, monkeypatch):
+    # The trade is saved, then a follow-up write (log/report) fails, e.g. "database is locked".
+    import sqlite3
+
+    def locked(*args):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(accounts, "write_log", locked)
+    first = order(client, key="flaky")
+    monkeypatch.undo()
+    monkeypatch.setattr(accounts, "get_share_price", lambda symbol: 100.0)
+    retry = order(client, key="flaky")
+    assert first.status_code == retry.status_code == 201
+    assert retry.json() == first.json()
+    assert len(Account.get("you").transactions) == 1
