@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { getTraders, type TraderInfo } from "./api";
+import { AnalyticsTable } from "./components/AnalyticsTable";
 import { CandlePanel } from "./components/CandlePanel";
 import { OrderForm } from "./components/OrderForm";
 import { Sidebar } from "./components/Sidebar";
@@ -10,6 +11,7 @@ import { computeReturns } from "./lib/returns";
 export function App() {
   const [traders, setTraders] = useState<TraderInfo[]>([]);
   const [symbol, setSymbol] = useState("AAPL");
+  const [view, setView] = useState<"floor" | "leaderboard">("floor");
   const snapshot = useLiveSnapshot();
   const live = snapshot?.traders;
 
@@ -25,8 +27,21 @@ export function App() {
 
   return (
     <>
-      <Sidebar returns={computeReturns(details)} />
-      <main className="panels">
+      <Sidebar returns={computeReturns(details)}>
+        <div className="view-toggle" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === "floor"} onClick={() => setView("floor")}>
+            Floor
+          </button>
+          <button type="button" aria-pressed={view === "leaderboard"} onClick={() => setView("leaderboard")}>
+            Leaderboard
+          </button>
+        </div>
+      </Sidebar>
+      {/* The floor stays mounted while hidden, so charts keep the history they've drawn. */}
+      <main className="panels leaderboard" hidden={view !== "leaderboard"}>
+        <AnalyticsTable traders={traders} stats={snapshot?.analytics ?? {}} />
+      </main>
+      <main className="panels" hidden={view !== "floor"}>
         {traders.map((t) => (
           <Fragment key={t.name}>
             <TraderPanel

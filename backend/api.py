@@ -19,7 +19,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from backend import candles, market
-from backend.accounts import Account, fill_price
+from backend.accounts import Account, Transaction, fill_price
+from backend.analytics import account_stats
 from backend.orders import OrderIn, place_order
 from backend.database import read_log
 from backend.trading_floor import names, lastnames, short_model_names
@@ -185,8 +186,17 @@ STREAM_INTERVAL_S = 2.0
 
 
 def snapshot() -> dict:
-    """Every trader's detail and recent logs in one payload, for the live stream."""
-    return {"traders": {t["name"]: {"detail": trader_detail(t), "logs": trader_logs(t["name"])} for t in roster}}
+    """Every trader's detail, recent logs and performance stats in one payload, for the live stream."""
+    traders = {t["name"]: {"detail": trader_detail(t), "logs": trader_logs(t["name"])} for t in roster}
+    analytics = {
+        name: account_stats(
+            [(p["datetime"], p["value"]) for p in entry["detail"]["time_series"]],
+            entry["detail"]["portfolio_value"],
+            [Transaction(**t) for t in entry["detail"]["transactions"]],
+        )
+        for name, entry in traders.items()
+    }
+    return {"traders": traders, "analytics": analytics}
 
 
 async def snapshot_events(interval: float = STREAM_INTERVAL_S):

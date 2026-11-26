@@ -53,9 +53,21 @@ export interface MarketInfo {
   is_market_open: boolean;
 }
 
-// One message on /api/stream: every trader's detail and recent logs, keyed by name.
+// Performance stats per account (see backend/analytics.py); null where there are no sells yet.
+export interface Stats {
+  return_pct: number;
+  max_drawdown_pct: number;
+  volatility_pct: number;
+  trades: number;
+  win_rate_pct: number | null;
+  best_trade: number | null;
+  worst_trade: number | null;
+}
+
+// One message on /api/stream: every trader's detail, recent logs and stats, keyed by name.
 export interface Snapshot {
   traders: Record<string, { detail: TraderDetail; logs: LogRow[] }>;
+  analytics: Record<string, Stats>;
 }
 
 export type Side = "buy" | "sell";
