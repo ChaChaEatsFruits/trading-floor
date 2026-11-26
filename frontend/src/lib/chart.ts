@@ -13,6 +13,8 @@ const Y_AXIS_WIDTH = 72;
 export class PortfolioChart {
   private plot: uPlot;
   private host: HTMLElement;
+  private resizer: ResizeObserver;
+  private redraw = () => this.plot.redraw();
 
   constructor(host: HTMLElement) {
     this.host = host;
@@ -62,9 +64,16 @@ export class PortfolioChart {
 
     // Double-RAF lets the panel grid finish layout before we read dimensions.
     requestAnimationFrame(() => requestAnimationFrame(() => this.syncSize()));
-    new ResizeObserver(() => this.syncSize()).observe(this.host);
+    this.resizer = new ResizeObserver(() => this.syncSize());
+    this.resizer.observe(this.host);
     // Re-read the theme colours when the user toggles light/dark.
-    window.addEventListener("themechange", () => this.plot.redraw());
+    window.addEventListener("themechange", this.redraw);
+  }
+
+  destroy(): void {
+    this.resizer.disconnect();
+    window.removeEventListener("themechange", this.redraw);
+    this.plot.destroy();
   }
 
   update(points: ChartPoint[]): void {

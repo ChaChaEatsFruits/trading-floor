@@ -37,6 +37,11 @@
 
 * { box-sizing: border-box; }
 
+/* React mounts into #root; let its children sit directly in the body grid. */
+#root {
+  display: contents;
+}
+
 html, body {
   margin: 0;
   padding: 0;
