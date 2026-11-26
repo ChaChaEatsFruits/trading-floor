@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { getTraders, type TraderInfo } from "./api";
+import { CandlePanel } from "./components/CandlePanel";
 import { OrderForm } from "./components/OrderForm";
 import { Sidebar } from "./components/Sidebar";
 import { TraderPanel } from "./components/TraderPanel";
@@ -27,16 +28,19 @@ export function App() {
       <Sidebar returns={computeReturns(details)} />
       <main className="panels">
         {traders.map((t) => (
-          <TraderPanel
-            key={t.name}
-            info={t}
-            detail={live?.[t.name]?.detail ?? null}
-            logs={live?.[t.name]?.logs ?? []}
-            leader={t.name === leader}
-            onSelectSymbol={setSymbol}
-          >
-            {t.kind === "human" && <OrderForm symbol={symbol} onSymbolChange={setSymbol} />}
-          </TraderPanel>
+          <Fragment key={t.name}>
+            <TraderPanel
+              info={t}
+              detail={live?.[t.name]?.detail ?? null}
+              logs={live?.[t.name]?.logs ?? []}
+              leader={t.name === leader}
+              onSelectSymbol={setSymbol}
+            >
+              {t.kind === "human" && <OrderForm symbol={symbol} onSymbolChange={setSymbol} />}
+            </TraderPanel>
+            {/* Candles sit beside your panel, so the ticket and the chart share the first row. */}
+            {t.kind === "human" && <CandlePanel symbol={symbol} />}
+          </Fragment>
         ))}
       </main>
     </>

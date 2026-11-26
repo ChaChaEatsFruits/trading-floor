@@ -60,6 +60,26 @@ export interface Snapshot {
 
 export type Side = "buy" | "sell";
 
+export type Interval = "5m" | "1h" | "1d";
+
+// One OHLC candle plus indicators; indicators are null until there is enough history.
+export interface Candle {
+  t: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  sma20: number | null;
+  sma50: number | null;
+  rsi14: number | null;
+  bb_upper: number | null;
+  bb_lower: number | null;
+}
+
+export function getCandles(symbol: string, interval: Interval, limit = 120): Promise<Candle[]> {
+  return get(`/api/candles/${encodeURIComponent(symbol)}?interval=${interval}&limit=${limit}`);
+}
+
 export interface Quote {
   symbol: string;
   price: number;

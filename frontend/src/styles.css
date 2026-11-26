@@ -561,3 +561,40 @@ body {
   font-size: 11px;
   color: var(--fg-muted);
 }
+
+/* ---- Candlestick panel ---- */
+
+.panel[data-kind="candles"] {
+  grid-template-rows: auto 1fr;
+}
+
+.candle-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.candle-head .order-side button {
+  font: inherit;
+  font-size: 11px;
+  color: var(--fg-muted);
+  background: var(--bg-sunk);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.candle-head .order-side button[aria-pressed="true"] {
+  color: var(--fg);
+  border-color: var(--blue);
+}
+
+.candle-stats {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.candle-chart {
+  min-height: 0;
+}

@@ -8,7 +8,13 @@ os.environ.setdefault("OPENAI_API_KEY", "placeholder-not-a-real-key")
 
 import pytest  # noqa: E402
 
-from backend import database  # noqa: E402
+from backend import database, market  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def no_live_market(monkeypatch):
+    """Tests never call the Massive API, even when .env has a key: simulator prices only."""
+    monkeypatch.setattr(market, "massive_api_key", None)
 
 
 @pytest.fixture(autouse=True)

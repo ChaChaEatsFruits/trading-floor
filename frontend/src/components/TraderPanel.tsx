@@ -27,7 +27,12 @@ export function TraderPanel({ info, detail, logs, leader, onSelectSymbol, childr
   }
 
   const trend = detail ? (detail.pnl >= 0 ? "up" : "down") : "flat";
-  const strategy = info.kind === "human" ? "Your account: trade against the agents" : (detail?.strategy.trim() ?? "");
+  const strategy =
+    info.kind === "human"
+      ? "Your account: trade against the agents"
+      : info.kind === "algo"
+        ? "Rules, no LLM: buy when SMA20 crosses above SMA50 unless RSI > 70; sell on the opposite cross unless RSI < 30"
+        : (detail?.strategy.trim() ?? "");
 
   return (
     <section className="panel" data-kind={info.kind} data-leader={leader ? "true" : undefined}>

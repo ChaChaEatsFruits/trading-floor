@@ -18,7 +18,7 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
-from backend import market
+from backend import candles, market
 from backend.accounts import Account, fill_price
 from backend.orders import OrderIn, place_order
 from backend.database import read_log
@@ -32,11 +32,13 @@ LOG_COLORS = {
     "generation": "#dddd00",
     "response": "#aa00dd",
     "account": "#dd0000",
+    "algo": "#f5a524",
 }
 DEFAULT_LOG_COLOR = "#87CEEB"
 
 HUMAN = {"name": "You", "lastname": "Human", "model_name": "You", "kind": "human"}
-roster = [HUMAN] + [
+QUANT = {"name": "Quant", "lastname": "Algo", "model_name": "SMA/RSI rules", "kind": "algo"}
+roster = [HUMAN, QUANT] + [
     {"name": name, "lastname": lastname, "model_name": model_name, "kind": "agent"}
     for name, lastname, model_name in zip(names, lastnames, short_model_names)
 ]
@@ -120,6 +122,16 @@ def get_quote(
         "estimated_total": fill * quantity,
         "source": "massive" if market.massive_api_key else "simulator",
     }
+
+
+@app.get("/api/candles/{symbol}")
+def get_candles(symbol: str, interval: candles.Interval = "1h", limit: int = 200) -> list[dict]:
+    """OHLC candles with SMA 20/50, RSI 14 and Bollinger bands; limit is clamped to 1-500."""
+    try:
+        symbol = OrderIn(symbol=symbol, side="buy", quantity=1).symbol
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors()[0]["msg"])
+    return candles.candles_with_indicators(symbol, interval, max(1, min(limit, 500)))
 
 
 @app.post("/api/you/reset")
